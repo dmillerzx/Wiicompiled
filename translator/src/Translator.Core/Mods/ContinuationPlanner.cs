@@ -628,8 +628,8 @@ public static class ContinuationPlanner
                 }
 
                 if (IsIndexedStore(mnemonic) &&
-                    TryGetInstructionReg(instruction, 1, out var indexedStoreBase) &&
-                    indexedStoreBase == "r1")
+                    ((TryGetInstructionReg(instruction, 1, out var indexedStoreBase) && indexedStoreBase == "r1") ||
+                     (TryGetInstructionReg(instruction, 2, out var indexedStoreIndex) && indexedStoreIndex == "r1")))
                 {
                     nextState = nextState.WithClearedStackOffsets();
                 }
@@ -854,6 +854,13 @@ public static class ContinuationPlanner
                     size = 8;
                     updatesStackPointer = true;
                     return true;
+                case "psq_st":
+                    size = 8;
+                    return true;
+                case "psq_stu":
+                    size = 8;
+                    updatesStackPointer = true;
+                    return true;
                 case "stmw" when instruction.Operands[0] is PpcRegisterOperand register:
                     size = checked((32 - Math.Clamp(register.Number, 0, 31)) * 4);
                     return true;
@@ -928,6 +935,8 @@ public static class ContinuationPlanner
             "stwx" or "stwux" or
             "stfsx" or "stfsux" or
             "stfdx" or "stfdux" or
+            "stfiwx" or
+            "psq_stx" or "psq_stux" or
             "sthbrx" or "stwbrx";
 
         static string NormalizeInstructionReg(string register) => register.ToLowerInvariant();

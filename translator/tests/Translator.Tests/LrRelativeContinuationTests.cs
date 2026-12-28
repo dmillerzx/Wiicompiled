@@ -648,6 +648,38 @@ public class LrRelativeContinuationTests
         Assert.Empty(ContinuationPlanner.FindLrMatchingBctrReturns(instructions, 0x81800000u));
     }
 
+    [Theory]
+    [InlineData(0x7C64092Eu)] // stwx r3, r4, r1 (r1 in operand 2)
+    [InlineData(0xF0010008u)] // psq_st f0, 8(r1), 0, 0
+    [InlineData(0xF4010008u)] // psq_stu f0, 8(r1), 0, 0
+    [InlineData(0x7C4127AEu)] // stfiwx f2, r1, r4
+    [InlineData(0x1001200Eu)] // psq_stx f0, r1, r4, 0, 0
+    [InlineData(0x1001204Eu)] // psq_stux f0, r1, r4, 0, 0
+    public void StoreOverSavedSlotWithIndexedOperandOrPairedSingleInvalidatesStackTracking(uint store)
+    {
+        var offsets = DiscoverOffsets(
+            0x7FE802A6u, // mflr r31
+            0x3BFF0014u, // addi r31, r31, 20
+            0x93E10008u, // stw r31, 8(r1)
+            0x38800008u, // li r4, 8
+            store,       // overwrites/aliases 8(r1)
+            0x80010008u, // lwz r0, 8(r1)
+            0x7C0803A6u, // mtlr r0
+            0x4E800020u);// blr
+
+        Assert.Empty(offsets);
+    }
+
+    [Fact]
+    public void PairedSingleStoreUpdatePreservesAdjustedLrOffsetOnR1()
+    {
+        Assert.Equal(new[] { 4 }, DiscoverOffsets(
+            0x7C2802A6u, // mflr r1
+            0xF4010004u, // psq_stu f0, 4(r1), 0, 0
+            0x7C2803A6u, // mtlr r1
+            0x4E800020u));// blr
+    }
+
     private static uint AddiR31(int offset) => 0x3BFF0000u | (uint)(offset & 0xFFFF);
 
     private static IReadOnlyList<PpcInstruction> Disassemble(params uint[] words)
